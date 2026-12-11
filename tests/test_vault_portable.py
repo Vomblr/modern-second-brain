@@ -106,6 +106,25 @@ class PortableVaultTest(unittest.TestCase):
         self.assertFalse(tool["isError"])
         return tool["content"][0]["text"]
 
+    def test_import_rechecks_key_even_when_decrypted_cache_exists(self):
+        from brain.vault_crypto import create_key
+        from brain.vault_transport import VaultError
+
+        writer = self.enroll("writer", new=True)
+        _session(Path(writer["sources"]["codex"]["roots"][0]), "Cached fixture", "Lilac control phrase.", 3)
+        self.sync("writer")
+        self.enroll("reader")
+        wrong_key = self.root / "manual-transfer" / "different.agekey"
+        create_key(wrong_key, "age-keygen")
+        # Simulate a clean config after an interrupted setup with a populated cache.
+        with self.assertRaises(VaultError):
+            self.enroll("reader", key=wrong_key)
+        with self.profile("reader") as root:
+            import sqlite3
+            from contextlib import closing
+            with closing(sqlite3.connect(root / "vault" / "search.db")) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM records WHERE title=?", ("Cached fixture",)).fetchone()[0], 1)
+
     def test_unavailable_notion_keeps_pages_and_publishes_active_chat(self):
         from brain.connectors.base import Batch, Record
         from brain.connectors.notion import NotionConnector

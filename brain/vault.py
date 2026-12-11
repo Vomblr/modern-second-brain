@@ -107,7 +107,7 @@ def initialize(args):
                 codex_dir = Path(os.environ["CODEX_HOME"]).expanduser().resolve()
                 settings["sources"]["codex"]["roots"] = [str(codex_dir / name) for name in ("sessions", "archived_sessions")]
             settings["inbox"] = str(root / "inbox")
-        _receive_all(options, store, identity, settings["db_path"])
+        _receive_all(options, store, identity, settings["db_path"], refresh=True)
         secret_store.put(SERVICE, account, identity)
         config.write_raw(settings)
     return options
@@ -120,7 +120,7 @@ def _verify(options, identity, device, plain):
     return verify
 
 
-def _receive_all(options, remote, identity, database, previous_device=None):
+def _receive_all(options, remote, identity, database, previous_device=None, *, refresh=False):
     directory = Path(options["state_dir"])
     cache = directory / "cache"
     cache.mkdir(mode=0o700, exist_ok=True)
@@ -132,9 +132,14 @@ def _receive_all(options, remote, identity, database, previous_device=None):
         previous = previous_device == device
         wanted = versions_available[int(previous)]
         target = cache / f"{device}-{wanted.generation}.snapshot"
-        try:
-            validate_snapshot(target, expected_device=device)
-        except (OSError, ValueError):
+        cached = False
+        if not refresh and target.is_file():
+            try:
+                validate_snapshot(target, expected_device=device)
+                cached = True
+            except (OSError, ValueError):
+                pass
+        if not cached:
             with crypto.temporary_file(cache) as plain, crypto.temporary_file(cache) as encrypted:
                 found = remote.download(device, encrypted, _verify(options, identity, device, plain), previous=previous)
                 if found.generation != wanted.generation:
@@ -220,7 +225,7 @@ def run(cfg, *, receive_only=False, previous_device=None, source=None, rescan=Fa
                     cfg, options, directory, remote, identity, source=source, rescan=rescan)
                 status["unavailable_sources"] = [name for name, info in status["local_sources"].items() if info["last_error"]]
                 status["last_publish_check"] = now_iso()
-            status.update(_receive_all(options, remote, identity, cfg["db_path"], previous_device))
+            status.update(_receive_all(options, remote, identity, cfg["db_path"], previous_device, refresh=receive_only))
             status.update(last_receive=now_iso(), state="idle")
         except Exception as exc:
             # Record a diagnostic category without storing source data or secrets.
