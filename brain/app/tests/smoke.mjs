@@ -207,7 +207,7 @@ try {
   assert.doesNotMatch(saved, /sk-test|sk-wrong/, "ключ не попал в config.json");
 
   await sp.setViewportSize({ width: 375, height: 812 });
-  assert.equal(await sp.evaluate(() => document.documentElement.scrollWidth), 375);
+  await sp.waitForFunction(() => document.documentElement.scrollWidth === 375, undefined, { timeout: 5000 });
   await sp.setViewportSize({ width: 1280, height: 900 });
 
   await sp.locator("#finish").click();
@@ -221,6 +221,17 @@ try {
   await sp.locator("h1", { hasText: /^Настройки$/ }).waitFor();
   assert.equal(await sp.locator('[data-src="telegram"] [role=switch]').getAttribute("aria-checked"), "true");
   assert.equal(await sp.locator(".su-finish").count(), 0, "в «Настройках» плашки «Готово» нет");
+
+  const documents = sp.locator('[data-src="documents"]');
+  await documents.locator('[role=switch]').click();
+  await documents.getByRole("button", { name: "Выбрать файл" }).click();
+  await documents.getByRole("button", { name: "Выбрать папку" }).click();
+  await documents.getByRole("button", { name: "Проверить", exact: true }).click();
+  await documents.locator(".su-res.ok", { hasText: "Доступно путей: 2" }).waitFor();
+  const selected = JSON.parse(await readFile(join(firstRun.dir, "config.json"), "utf8")).sources.documents;
+  assert.equal(selected.enabled, true);
+  assert.deepEqual(selected.paths, [join(firstRun.dir, "note, first.md"), firstRun.dir]);
+  assert.deepEqual(selected.extensions, [".md", ".txt"]);
 
   assert.deepEqual(failures, []);
   console.log("ok");

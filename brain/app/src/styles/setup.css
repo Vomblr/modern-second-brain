@@ -1,7 +1,7 @@
 /* Экран «Настройка» (макет data/mockups/setup-v1.html). Классы с приставкой su-: .res и .step уже заняты. */
 .setup { max-width: 820px; margin: 0 auto; padding: 0 0 140px; }
 .setup .phead { padding: 36px 0 18px; }
-.su-steps { display: grid; gap: 14px; }
+.su-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .su-step { padding: 20px 22px; border-radius: var(--r-l); }
 .su-head { display: flex; align-items: center; gap: 12px; }
 .su-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--hair); font: 500 12px var(--font-mono); color: var(--ink-muted); }
@@ -19,6 +19,7 @@
 .su-field small { font-size: 12.5px; color: var(--ink-subtle); }
 .su-inp { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--glass-edge); border-radius: var(--r-m); background: var(--glass-strong); font: 400 14px var(--font-body); color: var(--ink); }
 .su-inp.mono { font-family: var(--font-mono); font-size: 13px; }
+textarea.su-inp { height: auto; padding-block: 8px; resize: vertical; }
 .su-inp:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .su-inp:disabled { opacity: .5; }
 .su-link { color: var(--accent-text); }
@@ -56,6 +57,7 @@
 .su-src-head .sp { flex: 1; }
 .su-src-body { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .su-howto { margin: 0 0 4px; padding: 10px 12px; border-radius: var(--r-m); background: var(--hair); font-size: 13.5px; color: var(--ink-muted); }
+.su-howto code { overflow-wrap: anywhere; }
 .su-saved { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: var(--r-m); background: var(--hair); font-size: 13.5px; color: var(--ink-muted); }
 .su-saved button { border: 0; background: none; padding: 0; font: 500 13.5px var(--font-body); color: var(--accent-text); cursor: pointer; }
 .su-code { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: var(--r-m); background: var(--hair); }

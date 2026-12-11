@@ -22,7 +22,7 @@ function SourceCard({ source, on, first, onToggle, onSaved }: {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(source.fields
     .filter((f) => f.kind !== "secret")
-    .map((f) => [f.key, Array.isArray(f.value) ? f.value.join(", ") : f.value ?? ""])));
+    .map((f) => [f.key, Array.isArray(f.value) ? f.value.join(f.kind === "paths" ? "\n" : ", ") : f.value ?? ""])));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [replace, setReplace] = useState<Record<string, boolean>>({});
   const [check, setCheck] = useState<Check | null>(null);
@@ -47,6 +47,20 @@ function SourceCard({ source, on, first, onToggle, onSaved }: {
     const typed = Object.fromEntries(Object.entries(secrets).filter(([, v]) => v.trim()));
     void send({ enabled: true, fields: draft, secrets: typed, force });
   };
+  const pick = async (key: string, kind: "file" | "folder") => {
+    setBusy(true);
+    try {
+      const { path } = await api.pickDocumentPath(kind);
+      if (path) setDraft((previous) => {
+        const selected = (previous[key] || "").split("\n").filter(Boolean);
+        return { ...previous, [key]: [...new Set([...selected, path])].join("\n") };
+      });
+    } catch (e) {
+      setCheck({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
   const toggle = (next: boolean) => {
     onToggle(next);
     setOpen(next && body);
@@ -57,7 +71,7 @@ function SourceCard({ source, on, first, onToggle, onSaved }: {
 
   const status = source.detect
     ? <span className="d found">{source.detect}</span>
-    : <span className={`d${source.need === "не найдено" ? "" : " need"}`}>{source.need === "не найдено" ? "не найдено на этом Mac" : source.need}</span>;
+    : <span className={`d${source.need === "не найдено" ? "" : " need"}`}>{source.need === "не найдено" ? "не найдено на этом компьютере" : source.need}</span>;
 
   return (
     <div className={`su-src${on ? " on" : ""}${open ? " open" : ""}`} data-src={source.source}>
@@ -76,6 +90,20 @@ function SourceCard({ source, on, first, onToggle, onSaved }: {
           {source.help && <p className="su-howto">{source.help}</p>}
           {source.fields.map((f) => {
             const id = `f-${source.source}-${f.key}`;
+            if (f.kind === "paths") {
+              return (
+                <div className="su-field" key={f.key}>
+                  <label htmlFor={id}>{f.label}</label>
+                  <textarea id={id} className="su-inp mono" rows={4} spellCheck={false} value={draft[f.key] ?? ""}
+                    onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
+                  <div className="su-row">
+                    <button className="btn ghost sm" type="button" disabled={busy} onClick={() => void pick(f.key, "file")}>Выбрать файл</button>
+                    <button className="btn ghost sm" type="button" disabled={busy} onClick={() => void pick(f.key, "folder")}>Выбрать папку</button>
+                  </div>
+                  <small>{f.help}</small>
+                </div>
+              );
+            }
             if (f.kind === "secret") {
               return (
                 <div className="su-field" key={f.key}>
@@ -105,6 +133,14 @@ function SourceCard({ source, on, first, onToggle, onSaved }: {
             )}
             <button className="btn ghost" type="button" onClick={() => setOpen(false)}>Свернуть</button>
           </div>
+          {source.scan?.at && (
+            <details className="su-howto">
+              <summary>Последний сбор · {new Date(source.scan.at).toLocaleString()}</summary>
+              <div>Файлов с выбранными расширениями: {source.scan.candidates}</div>
+              {Object.entries(source.scan.skipped).map(([reason, count]) => <div key={reason}>{reason}: {count}</div>)}
+              {source.scan.examples.map(({ path, reason }, index) => <div key={index}><code>{path}</code> · {reason}</div>)}
+            </details>
+          )}
           <CheckResult check={check} actions={<>
             <button type="button" onClick={() => verify()}>Повторить</button>
             <button type="button" onClick={() => verify(true)}>Включить всё равно</button>
@@ -122,7 +158,7 @@ export function SourcesStep({ sources, on, first, onToggle, onSaved }: {
   const count = sources.filter((s) => on[s.source] && ready(s)).length;
   return (
     <SetupStep n={2} id="s-src" title="Источники" mark={count > 0 ? "done" : "need"}
-      lead="Откуда собирать историю. Найденное на этом Mac уже отмечено. Выключить источник можно в любой момент — собранные записи останутся.">
+      lead="Откуда собирать историю. Найденное на этом компьютере уже отмечено. Выключить источник можно в любой момент — собранные записи останутся.">
       <p className="su-count hint">{count ? `${count} ${plural(count, ["источник включён", "источника включено", "источников включено"])}` : "Пока ничего не включено"}</p>
       <div className="su-srcs">
         {sources.map((s) => (

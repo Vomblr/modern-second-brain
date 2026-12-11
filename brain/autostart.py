@@ -67,6 +67,9 @@ def _log_text() -> str:
 
 
 def enable(root: Path = config.ROOT) -> str:
+    if config.read_raw().get("vault"):
+        from . import vault_schedule
+        return vault_schedule.enable()
     path = plist_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     Path(LOG).parent.mkdir(parents=True, exist_ok=True)
@@ -89,15 +92,23 @@ def enable(root: Path = config.ROOT) -> str:
 
 
 def disable() -> str:
+    if config.read_raw().get("vault"):
+        from . import vault_schedule
+        return vault_schedule.disable()
     _unload(LABEL)
     return "автозапуск выключен"
 
 
 def enabled() -> bool:
+    if config.read_raw().get("vault"):
+        from . import vault_schedule
+        return vault_schedule.enabled()
     return _launchctl("print", f"{_domain()}/{LABEL}").returncode == 0
 
 
 def status() -> str:
+    if config.read_raw().get("vault"):
+        return "обмен каждые 30 минут включён" if enabled() else "автоматический обмен выключен"
     if enabled():
         return f"автозапуск включён: каждые 15 минут, журнал: {_log_text()}"
     return "автозапуск выключен"

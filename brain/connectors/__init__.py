@@ -9,6 +9,7 @@ from .base import ApiConnector, Batch, Connector, FileConnector
 from .chatgpt_export import ChatGPTExportConnector
 from .claude_code import ClaudeCodeConnector
 from .codex import CodexConnector
+from .documents import DocumentsConnector
 from .github import GitHubConnector
 from .gmail import GmailConnector
 from .kimi import KimiConnector
@@ -19,7 +20,7 @@ from .youtube import YouTubeConnector
 
 ALL = {c.name: c for c in (ClaudeCodeConnector, CodexConnector, ChatGPTExportConnector, GitHubConnector,
                            GmailConnector, YandexMailConnector, KimiConnector, NotionConnector,
-                           YouTubeConnector, TelegramConnector)}
+                           YouTubeConnector, TelegramConnector, DocumentsConnector)}
 
 
 def enabled(cfg: dict, only: str = None) -> List[Connector]:

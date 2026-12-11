@@ -106,8 +106,8 @@ export function SetupPage({ notify, onStep, onDone }: {
         <h1>{first ? "Настроим второй мозг" : "Настройки"}</h1>
         <p className="lede">
           {first
-            ? "Пять шагов, каждый можно пропустить и вернуться позже. Ключи и пароли вводятся только здесь: страница открыта на твоём компьютере, секреты сразу уходят в связку ключей macOS — в файлы и чаты они не попадают."
-            : "Изменения сохраняются сразу. Секреты хранятся в связке ключей macOS и сюда не возвращаются — их можно только заменить."}
+            ? "Каждый шаг можно пропустить и вернуться позже. Панель работает на этом компьютере. Ключи и пароли источников сохраняются в системном хранилище."
+            : "Источники настраиваются отдельно на каждом компьютере. Ключи и пароли источников сохраняются в системном хранилище."}
         </p>
       </header>
 
@@ -129,7 +129,7 @@ export function SetupPage({ notify, onStep, onDone }: {
           <div className="su-code" id="mcpcode"><pre>{state.mcp[tab]}</pre><CopyButton text={state.mcp[tab]} /></div>
           <p className="hint su-note">
             {tab === "claude_desktop"
-              ? "Вставь в ~/Library/Application Support/Claude/claude_desktop_config.json и перезапусти Claude Desktop."
+              ? "Добавь запись в claude_desktop_config.json через настройки разработчика Claude Desktop и перезапусти программу."
               : "Выполни в терминале и перезапусти программу: инструменты читаются при запуске."}
           </p>
         </SetupStep>
@@ -137,10 +137,10 @@ export function SetupPage({ notify, onStep, onDone }: {
         <SetupStep n={4} id="s-auto" title="Автозапуск" mark={marks[3]}>
           <label className="su-row su-switch">
             <Switch aria-label="Автозапуск" checked={auto} onCheckedChange={(next) => { void toggleAuto(next); }} />
-            <span>Синхронизировать каждые 15 минут в фоне</span>
+            <span>Включить фоновую синхронизацию</span>
           </label>
           <p className="hint su-note" id="autostate">
-            {first ? "Включится, когда нажмёшь «Готово». Работает, пока Mac не спит; панель открывать не нужно." : state.autostart.status}
+            {first ? "Настройка применится после нажатия «Готово». Для фоновой синхронизации компьютер должен быть включён." : state.autostart.status}
           </p>
           <CheckResult check={autoCheck} />
         </SetupStep>

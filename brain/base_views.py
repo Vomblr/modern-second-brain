@@ -169,7 +169,10 @@ def sources(conn: sqlite3.Connection, cfg: dict, now: Optional[datetime] = None)
     sync = {r["source"]: dict(r) for r in conn.execute("SELECT * FROM sync_state")}
     silence = {s["source"]: s for s in health.sources(conn, now)}
     seen = dashboard._files_seen(conn, cfg)
-    waiting = (status_mod.read(status_mod.status_path(cfg)).get("last_sync") or {})
+    run_status = status_mod.read(status_mod.status_path(cfg))
+    if cfg.get("vault"):
+        sync = run_status.get("local_sources", {})
+    waiting = run_status.get("last_sync") or {}
     items = []
     for m in connectors.shown(cfg, set(total)):
         s, sil, n = sync.get(m["connector"]) or {}, silence.get(m["source"]) or {}, total.get(m["source"], 0)
@@ -194,6 +197,13 @@ def start_sync(cfg: dict, run: Callable = subprocess.run) -> str:
     """Запуск синхронизации из панели — той же задачей autostart, что значок: launchd не даст запустить вторую."""
     if sync_running(cfg):
         raise SyncError("Синхронизация уже идёт")
+    if cfg.get("vault"):
+        from . import vault_schedule
+        try:
+            vault_schedule.kick()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise SyncError("Расписание выключено или недоступно.") from exc
+        return "Синхронизация запущена"
     try:
         done = run(["/bin/launchctl", "kickstart", f"gui/{os.getuid()}/{autostart.LABEL}"],
                    capture_output=True, text=True, timeout=10)

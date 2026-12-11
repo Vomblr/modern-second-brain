@@ -29,6 +29,7 @@ def _card(match: "re.Match") -> str:
 
 # (шаблон, замена). Где есть подпись («ключ:», api_key=, Bearer) — подпись оставляем.
 RULES = [
+    (re.compile(r"\bAGE-SECRET-KEY(?:-[A-Z0-9]+)*-1[0-9A-Z]+", re.I), MASK),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), MASK),
     (re.compile(r"\b(?:sk|sc|pk|rk)[-_][A-Za-z0-9_-]{20,}"), MASK),  # sk-…, sk-ant-…, sc_…, pk_live_…
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"), MASK),

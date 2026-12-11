@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import shlex
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from . import autostart, base_views, config, connectors, llm_settings, secret_store
+from . import autostart, base_views, config, connectors, llm_settings, secret_store, status
+from .connectors.documents import report_path, document_extensions
 
 SIMPLECLAW = "https://simple-claw.ru/v1"
 DEFAULT_MODEL = "gpt-6-luna"
@@ -106,15 +108,18 @@ def source_state(name: str, cfg: dict, raw: dict, detect: Optional[str], first_r
                 "required": field.required}
         if field.kind == "secret":
             item["saved"] = _saved(conn, field)
-        elif field.kind == "list":
+        elif field.kind in ("list", "paths"):
             item["value"] = [str(v) for v in settings.get(field.key) or []]
         else:
             item["value"] = str(settings.get(field.key) or "")
         fields.append(item)
     # Первый раз включено найденное на компьютере; выбранное человеком и настройки потом — из конфига.
     enabled = bool(detect) if first_run and not chosen else bool(settings.get("enabled"))
-    return {"source": name, "title": cls.title, "enabled": enabled, "detect": detect, "need": _need(cls),
+    item = {"source": name, "title": cls.title, "enabled": enabled, "detect": detect, "need": _need(cls),
             "help": cls.setup_help, "fields": fields}
+    if name == "documents":
+        item["scan"] = status.read(report_path(cfg))
+    return item
 
 
 def model_state() -> dict:
@@ -131,6 +136,13 @@ def model_state() -> dict:
 
 
 def mcp_state() -> dict:
+    if config.read_raw().get("vault"):
+        from . import vault_schedule
+        args = vault_schedule.command("mcp")
+        quoted = subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
+        return {"command": quoted, "claude_code": f"claude mcp add -s user second-brain -- {quoted}",
+                "codex": f"codex mcp add second-brain -- {quoted}",
+                "claude_desktop": json.dumps({"mcpServers": {"second-brain": {"command": args[0], "args": args[1:]}}})}
     command = str(config.ROOT / "bin" / "brain")
     quoted = shlex.quote(command)
     desktop = {"mcpServers": {"brain": {"command": command, "args": ["mcp"]}}}
@@ -195,7 +207,18 @@ def _values(cls, payload: dict, enabled: bool) -> dict:
     for field in cls.setup_fields:
         if field.kind == "secret" or field.key not in fields:
             continue
-        value = split_list(fields[field.key]) if field.kind == "list" else str(fields[field.key] or "").strip()
+        value = fields[field.key]
+        if field.kind == "paths":
+            paths = value.splitlines() if isinstance(value, str) else value
+            if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
+                raise ValueError("Пути нужно передать списком строк.")
+            value = list(dict.fromkeys(path for path in paths if path.strip()))
+        elif field.kind == "list":
+            value = split_list(value)
+            if cls.name == "documents" and field.key == "extensions":
+                value = document_extensions(value)
+        else:
+            value = str(value or "").strip()
         values[field.key] = value
     if enabled:
         settings = config.load()["sources"].get(cls.name, {})
@@ -273,6 +296,11 @@ def save_knowledge(payload: dict) -> dict:
 
 def spawn_sync() -> None:
     """Первая синхронизация без автозапуска: отдельный процесс с тем же журналом, что у launchd."""
+    if config.read_raw().get("vault"):
+        from . import vault_schedule
+        with (config.config_path().parent / "schedule.log").open("a", encoding="utf-8") as log:
+            subprocess.Popen(vault_schedule.command("sync"), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        return
     log_path = Path(autostart.LOG)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "a", encoding="utf-8") as log:

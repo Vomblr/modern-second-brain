@@ -45,6 +45,9 @@ export function SourcesCard({ data, run, starting, onSync }: {
             <b>{working} из {data.items.length}</b> {plural(working, ["источник приносит", "источника приносят", "источников приносят"])} записи
             {errors.length > 0 && <> · <span className="warn">ошибка: {errors.map((s) => s.title).join(", ")}</span></>}
             {" · "}{data.pending ? `в очереди пересказа ${words(data.pending, RECORDS)}` : "очередь пересказа пуста"}
+            {run?.errors.filter((item) => item.source === "vault").map((item) => (
+              <span className="warn" key={item.error}> · {item.error}</span>
+            ))}
             {run?.finished_at && ` · обновлено ${dm(run.finished_at)}, ${hm(run.finished_at)}`}
           </span>
         </div>
@@ -72,8 +75,8 @@ export function SourcesCard({ data, run, starting, onSync }: {
             {data.pending
               ? `Без карточки ${words(data.pending, RECORDS)}: их разберут ${runs === 1 ? "на следующей синхронизации" : `ближайшие ${runs} синхронизации`} (до ${data.batch_limit} за раз). `
               : "Очередь пересказа пуста. "}
-            «Ещё идут» — разговоры, где меньше 30 минут назад что-то происходило. «Пропущено» — файлы без твоих сообщений
-            и из исключённых проектов. Синхронизация по расписанию идёт сама; кнопка запускает её сейчас.
+            В столбце «Ещё идут» показаны файлы, сбор которых источник отложил до окончания разговора.
+            В «Пропущено» входят файлы без твоих сообщений и файлы исключённых проектов.
           </p>
         </details>
       </div>

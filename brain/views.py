@@ -176,6 +176,13 @@ def sync_state(conn: sqlite3.Connection, cfg: dict) -> dict:
         state = "interrupted"
     errors = [{"source": r["source"], "error": r["last_error"]} for r in conn.execute(
         "SELECT source, last_error FROM sync_state WHERE last_error IS NOT NULL ORDER BY source")]
+    if cfg.get("vault"):
+        errors = [{"source": name, "error": detail["last_error"]}
+                  for name, detail in st.get("local_sources", {}).items() if detail.get("last_error")]
+        if st.get("error"):
+            errors.append({"source": "vault", "error": st["error"]})
+        for item in st.get("fallback", []):
+            errors.append({"source": "vault", "error": f"Устройство {item['device']}: восстановлена предыдущая копия {item['restored']}."})
     # sources — порядок источников: по нему интерфейс красит записи на любой странице одинаково.
     return {"state": state, "finished_at": st.get("finished_at"), "progress": st.get("progress"), "errors": errors,
             "sources": [m["source"] for m in connectors.registry()]}

@@ -104,11 +104,12 @@ export type GraphData = {
 // Экран «Настройка» (brain/setup_views.py). Секреты сервер не возвращает: только «сохранён» или нет.
 export type Check = { ok: boolean; text: string; command?: string };
 export type SetupField = {
-  key: string; label: string; kind: "text" | "list" | "secret"; help: string; required: boolean;
+  key: string; label: string; kind: "text" | "list" | "secret" | "paths"; help: string; required: boolean;
   value?: string | string[]; saved?: boolean;
 };
 export type SetupSource = {
   source: string; title: string; enabled: boolean; detect: string | null; need: string; help: string; fields: SetupField[];
+  scan?: { at?: string; candidates: number; skipped: Record<string, number>; examples: { path: string; reason: string }[] };
 };
 export type SetupProvider = {
   name: string; base_url: string; model: string; custom: boolean; requires_key: boolean; has_key: boolean;
@@ -187,6 +188,7 @@ export const api = {
     post<{ model: SetupModel; check: Check }>("/api/setup/model", body),
   setupSource: (name: string, body: SourcePayload) =>
     post<{ source: SetupSource; check: Check | null }>(`/api/setup/sources/${name}`, body),
+  pickDocumentPath: (kind: "file" | "folder") => post<{ path: string }>("/api/setup/documents/pick", { kind }),
   setupAutostart: (on: boolean) => post<{ on: boolean; status: string; message: string }>("/api/setup/autostart", { on }),
   setupKnowledge: (body: { enabled: boolean; owner: string }) =>
     post<{ enabled: boolean; owner: string }>("/api/setup/knowledge", body),

@@ -205,6 +205,12 @@ class Handler(BaseHTTPRequestHandler):
     def api_setup(self, method: str, path: str) -> dict:
         if method == "GET" and path == "/api/setup":
             return setup_views.state()
+        if method == "POST" and path == "/api/setup/documents/pick":
+            from .document_picker import pick
+            try:
+                return {"path": pick(self.read_json().get("kind"))}
+            except RuntimeError as exc:
+                raise ApiError(409, str(exc))
         m = re.fullmatch(r"/api/setup/sources/([a-z_]+)(/check)?", path)
         if method != "POST" or not (m or path in ("/api/setup/model", "/api/setup/autostart",
                                                   "/api/setup/knowledge", "/api/setup/finish")):
@@ -361,13 +367,22 @@ def read_state(cfg: dict) -> Optional[dict]:
     try:
         st = json.loads(state_path(cfg).read_text(encoding="utf-8"))
         pid, port, token = int(st["pid"]), int(st["port"]), str(st["token"])
-        os.kill(pid, 0)
+        if not dashboard._alive(pid):
+            return None
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=1) as r:
             if json.loads(r.read().decode("utf-8")).get("app") != "brain":
                 return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return {"pid": pid, "port": port, "token": token}
+
+
+def _open_browser(url: str) -> None:
+    if os.name == "nt":
+        import webbrowser
+        webbrowser.open(url)
+    else:
+        subprocess.run(["/usr/bin/open", url], check=False)
 
 
 def serve(cfg: dict, port: int = DEFAULT_PORT, open_browser: bool = False, dev: bool = False,
@@ -377,7 +392,7 @@ def serve(cfg: dict, port: int = DEFAULT_PORT, open_browser: bool = False, dev: 
     if running:
         print(f"Сервер уже работает: http://127.0.0.1:{running['port']}/")
         if open_browser:
-            subprocess.run(["/usr/bin/open", open_url(running["port"], running["token"])], check=False)
+            _open_browser(open_url(running["port"], running["token"]))
         return 0
     if not (Path(dist) / "index.html").is_file():
         print("Нет собранного интерфейса (brain/app/dist). Собери: cd brain/app && npm ci && npm run build",
@@ -394,7 +409,7 @@ def serve(cfg: dict, port: int = DEFAULT_PORT, open_browser: bool = False, dev: 
     url = open_url(app.port, app.token)
     print(f"Панель: {url}\nОстановить: Ctrl+C", flush=True)
     if open_browser:
-        subprocess.run(["/usr/bin/open", url], check=False)
+        _open_browser(url)
 
     def stop(*_args) -> None:  # значок меню завершает сервер сигналом TERM
         raise KeyboardInterrupt

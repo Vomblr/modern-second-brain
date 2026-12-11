@@ -13,6 +13,10 @@ from .timeutil import age_days, now_iso
 
 
 def cmd_sync(args, cfg) -> int:
+    if cfg.get("vault"):
+        from . import vault
+        vault.run(cfg, source=args.source, rescan=args.rescan)
+        return 0
     conn = db.connect(cfg["db_path"])
     rep = status.Reporter(cfg, conn)
     rep.update(state="sync", last_sync_at=rep.data["started_at"])

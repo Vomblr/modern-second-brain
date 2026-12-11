@@ -2,6 +2,7 @@
 import datetime
 import json
 import os
+import plistlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,7 +21,9 @@ class MenubarTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[1] / "menubar"
         bundle = cls.tmp / "BrainBar.app" / "Contents"
         (bundle / "MacOS").mkdir(parents=True)
-        shutil.copyfile(source / "Info.plist", bundle / "Info.plist")
+        info = plistlib.loads((source / "Info.plist").read_bytes())
+        info["BrainDir"] = str(source.parent)
+        (bundle / "Info.plist").write_bytes(plistlib.dumps(info))
         cls.binary = bundle / "MacOS" / "BrainBar"
         subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-parse-as-library",
                         "-module-cache-path", str(cls.tmp / "cache"), "-o", str(cls.binary),

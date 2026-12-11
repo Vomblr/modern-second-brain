@@ -9,6 +9,7 @@ from typing import List, Optional, Set, Tuple
 
 from .connectors.base import Record
 from .redact import redact
+from .vault_edits import new_id
 from .timeutil import now_iso
 
 SCHEMA = """
@@ -205,10 +206,10 @@ def upsert(conn: sqlite3.Connection, rec: Record) -> str:
         rid, status = row["id"], "changed"
     else:
         cur = conn.execute(
-            """INSERT INTO records (source, external_id, title, body, location, project, kind,
+            """INSERT INTO records (id, source, external_id, title, body, location, project, kind,
                    started_at, updated_at, content_hash, ingested_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (rec.source, rec.external_id, rec.title, rec.body, rec.location, rec.project, rec.kind,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (new_id(conn), rec.source, rec.external_id, rec.title, rec.body, rec.location, rec.project, rec.kind,
              rec.started_at, rec.updated_at, h, now_iso()),
         )
         rid, status = cur.lastrowid, "new"

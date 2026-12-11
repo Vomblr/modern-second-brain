@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Iterable, List, Optional
 
 from .search import query_terms
+from .vault_edits import new_id
 from .timeutil import now_iso
 
 TYPES = ("state", "decision", "task", "agreement", "priority", "idea")
@@ -72,8 +73,8 @@ def get_or_create_topic(conn: sqlite3.Connection, name: str, kind: str = "area",
     parent_id = None
     if parent and kind != "self" and normalize(parent) not in (normalize(title), "", *TYPES, *KINDS):
         parent_id = get_or_create_topic(conn, parent, "project", now)["id"]
-    cur = conn.execute("INSERT INTO topics (name, kind, created_at, parent_id) VALUES (?, ?, ?, ?)",
-                       (title, kind, now or now_iso(), parent_id))
+    cur = conn.execute("INSERT INTO topics (id, name, kind, created_at, parent_id) VALUES (?, ?, ?, ?, ?)",
+                       (new_id(conn), title, kind, now or now_iso(), parent_id))
     add_alias(conn, cur.lastrowid, title)
     return conn.execute("SELECT * FROM topics WHERE id = ?", (cur.lastrowid,)).fetchone()
 
@@ -282,10 +283,10 @@ def add_fact(conn: sqlite3.Connection, topic_id: int, type_: str, text: str, val
              due: Optional[str] = None, record_id: Optional[int] = None, now: Optional[str] = None) -> int:
     now = now or now_iso()
     cur = conn.execute(
-        """INSERT INTO facts (topic_id, type, text, status, replaced_by, valid_from, last_mentioned_at,
+        """INSERT INTO facts (id, topic_id, type, text, status, replaced_by, valid_from, last_mentioned_at,
                due, author, client, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (topic_id, type_, text, status, replaced_by, valid_from, valid_from, due, author, client, now, now))
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (new_id(conn), topic_id, type_, text, status, replaced_by, valid_from, valid_from, due, author, client, now, now))
     fact_id = cur.lastrowid
     if record_id is not None:
         add_source(conn, fact_id, record_id, valid_from)
@@ -363,10 +364,10 @@ def queue_candidates(conn: sqlite3.Connection, record_id: int, valid_from: str, 
     count = 0
     for c in items:
         conn.execute(
-            """INSERT INTO fact_candidates (record_id, topic, topic_kind, type, text, said_by, due, valid_from,
+            """INSERT INTO fact_candidates (id, record_id, topic, topic_kind, type, text, said_by, due, valid_from,
                    topic_parent)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (record_id, c["topic"], c["topic_kind"], c["type"], c["text"], c["said_by"], c["due"], valid_from,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (new_id(conn), record_id, c["topic"], c["topic_kind"], c["type"], c["text"], c["said_by"], c["due"], valid_from,
              c.get("parent")))
         count += 1
     return count

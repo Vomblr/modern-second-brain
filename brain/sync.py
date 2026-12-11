@@ -12,6 +12,7 @@ import time
 from typing import Callable, Dict, List, Optional, Tuple
 
 from . import connectors, db
+from .connectors.base import SkippedFile
 from .timeutil import parse
 
 # launchd стартует в :00, :15, :30 и :45, а прогон длится минуты: без запаса
@@ -82,15 +83,15 @@ def _sync_files(conn: sqlite3.Connection, connector, prefixes: List[str], rescan
             st = path.stat()
         except OSError:
             continue
-        seen.add(str(path))
-        if now - st.st_mtime < connector.idle_seconds:
+        key = connector.state_path(path)
+        seen.add(key)
+        if connector.idle_seconds > 0 and now - st.st_mtime < connector.idle_seconds:
             counts["waiting"] += 1  # разговор ещё идёт, заберём в следующий раз
             continue
-        key = str(path)
         if not rescan and db.get_file_state(conn, key) == (st.st_mtime, st.st_size):
             continue
         try:
-            for rec in connector.parse(path):
+            for rec in connector.parse_snapshot(path, st.st_size):
                 if _skip(rec, connector, prefixes):
                     counts["excluded"] += 1
                     continue
@@ -99,13 +100,17 @@ def _sync_files(conn: sqlite3.Connection, connector, prefixes: List[str], rescan
                 counts["changed"] += status == "changed"
             db.set_file_state(conn, key, st.st_mtime, st.st_size)
             conn.commit()
+        except SkippedFile:
+            conn.rollback()
+            counts["excluded"] += 1
         except Exception as exc:  # один битый файл не должен ронять весь источник
             conn.rollback()
             counts["errors"] += 1
             last_error = f"{path.name}: {exc}"
     # Исчезнувшие файлы забываем: Codex сжимает старые сессии в новый файл .zst,
     # и без этого панель считала бы такую сессию дважды.
-    db.forget_files(conn, connector.roots(), seen)
+    db.forget_files(conn, connector.state_roots(), seen)
+    connector.finish_scan()
     conn.commit()
     error = f"ошибок в файлах: {counts['errors']}, последняя — {last_error}" if last_error else None
     return counts, error

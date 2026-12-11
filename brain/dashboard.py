@@ -28,6 +28,18 @@ def _lines(text):
 
 def _alive(pid) -> bool:
     try:
+        if os.name == "nt":
+            import ctypes
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+            kernel.OpenProcess.restype = ctypes.c_void_p
+            handle = kernel.OpenProcess(0x100000, False, int(pid))
+            if not handle:
+                return False
+            try:
+                return kernel.WaitForSingleObject(ctypes.c_void_p(handle), 0) == 258
+            finally:
+                kernel.CloseHandle(ctypes.c_void_p(handle))
         os.kill(int(pid), 0)
         return True
     except (OSError, ValueError, TypeError):

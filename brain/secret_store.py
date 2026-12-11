@@ -32,6 +32,9 @@ def _run(cmd: List[str], stdin: Optional[str] = None) -> subprocess.CompletedPro
 
 
 def get(service: str, account: str, command: Optional[List[str]] = None) -> str:
+    if os.name == "nt" and command is None and not os.environ.get("BRAIN_SECURITY"):
+        from . import windows_secrets
+        return windows_secrets.get(service, account)
     out = _run(command or [_security(), "find-generic-password", "-s", service, "-a", account, "-w"])
     secret = out.stdout.rstrip("\n")
     if out.returncode != 0 or not secret:
@@ -41,6 +44,9 @@ def get(service: str, account: str, command: Optional[List[str]] = None) -> str:
 
 def exists(service: str, account: str, command: Optional[List[str]] = None) -> bool:
     """Есть ли запись; сам секрет при этом не читается."""
+    if os.name == "nt" and command is None and not os.environ.get("BRAIN_SECURITY"):
+        from . import windows_secrets
+        return windows_secrets.location(service, account).is_file()
     return _run(command or [_security(), "find-generic-password", "-s", service, "-a", account]).returncode == 0
 
 
@@ -61,6 +67,10 @@ def _quote(value: str) -> str:
 def put(service: str, account: str, secret: str, command: Optional[List[str]] = None) -> None:
     """Записать или заменить. Секрет идёт через stdin `security -i`, а не аргументом: его не видно в ps."""
     secret = check_secret(secret)
+    if os.name == "nt" and command is None and not os.environ.get("BRAIN_SECURITY"):
+        from . import windows_secrets
+        windows_secrets.put(service, account, secret)
+        return
     line = f"add-generic-password -U -s {_quote(service)} -a {_quote(account)} -w {_quote(secret)}\n"
     out = _run(command or [_security(), "-i"], stdin=line)
     problem = out.stderr.strip()

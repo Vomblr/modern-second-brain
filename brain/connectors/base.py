@@ -94,6 +94,10 @@ class Connector:
         return "настройка не требуется"
 
 
+class SkippedFile(ValueError):
+    """A readable source entry that is intentionally excluded from the index."""
+
+
 class FileConnector(Connector):
     """Коннектор к источнику, который лежит файлами на диске.
 
@@ -124,13 +128,25 @@ class FileConnector(Connector):
 
     def roots(self) -> List[str]:
         """Папки, которые читает коннектор."""
-        return [str(Path(r).expanduser()) for r in self.settings.get("roots", [])]
+        return [Path(r).expanduser().as_posix() for r in self.settings.get("roots", [])]
 
     def files(self) -> Iterable[Path]:
         raise NotImplementedError
 
     def parse(self, path: Path) -> List[Record]:
         raise NotImplementedError
+
+    def parse_snapshot(self, path: Path, size: int) -> List[Record]:
+        return self.parse(path)
+
+    def state_path(self, path: Path) -> str:
+        return path.as_posix()
+
+    def state_roots(self) -> List[str]:
+        return self.roots()
+
+    def finish_scan(self) -> None:
+        pass
 
 
 class ApiConnector(Connector):
@@ -164,6 +180,17 @@ def read_lines(path: Path) -> Iterator[str]:
     if path.suffix != ".zst":
         with open(path, encoding="utf-8", errors="ignore") as fh:
             yield from fh
+        return
+    try:
+        from compression import zstd
+    except ImportError:
+        pass  # Older Python installations use the original zstd executable.
+    else:
+        try:
+            with zstd.open(path, "rt", encoding="utf-8") as text:
+                yield from text
+        except (zstd.ZstdError, EOFError) as exc:
+            raise RuntimeError("повреждённый файл zstd") from exc
         return
     with subprocess.Popen([zstd_path(), "-dcq", "--", str(path)],
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
@@ -214,5 +241,9 @@ def render_dialog(turns: List[tuple]) -> str:
 def home_relative(path: Optional[str]) -> Optional[str]:
     if not path:
         return path
-    home = str(Path.home())
-    return "~" + path[len(home):] if path.startswith(home) else path
+    local = Path(path)
+    try:
+        relative = local.relative_to(Path.home())
+    except ValueError:
+        return local.as_posix()
+    return (Path("~") / relative).as_posix()

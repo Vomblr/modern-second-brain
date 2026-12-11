@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_views import card, make_cfg, record
 from brain import base_views, config, db, facts, llm_settings, projects, secret_store, server, setup_views
+from brain import document_picker
 from brain.connectors.base import Record
 from brain.connectors.github import GitHubConnector
 from brain.connectors.telegram import TelegramConnector
@@ -26,6 +27,9 @@ def fake_first_run() -> None:
     """Подмены для сценария первого запуска; всё живёт в этом процессе, рядом с сервером."""
     (out / "claude" / "p").mkdir(parents=True, exist_ok=True)
     (out / "claude" / "p" / "a.jsonl").write_text("{}\n")
+    note = out / "note, first.md"
+    note.write_text("A local test document.", encoding="utf-8")
+    document_picker.pick = lambda kind: str(note if kind == "file" else out)
     config.write_raw({"setup": {"done": False}, "db_path": str(out / "brain.db"), "inbox": str(out / "inbox"),
                       "sources": {"claude_code": {"roots": [str(out / "claude")]},
                                   "codex": {"roots": [str(out / "codex")]},
