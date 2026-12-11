@@ -1,0 +1,66 @@
+name: Portable vault
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+      BRAIN_PORTABLE_CI: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned age CLI
+        shell: bash
+        env:
+          GOBIN: ${{ runner.temp }}/age-bin
+          GOTOOLCHAIN: auto
+        run: |
+          go install filippo.io/age/cmd/age@v1.4.0 filippo.io/age/cmd/age-keygen@v1.4.0
+          echo "$GOBIN" >> "$GITHUB_PATH"
+
+      - name: Use a disposable native macOS keychain
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          keychain="$RUNNER_TEMP/vault-ci.keychain-db"
+          security create-keychain -p ephemeral-ci-only "$keychain"
+          security set-keychain-settings -lut 1500 "$keychain"
+          security unlock-keychain -p ephemeral-ci-only "$keychain"
+          security default-keychain -d user -s "$keychain"
+          security list-keychains -d user -s "$keychain"
+
+      - name: Verify transport, snapshots and clean-profile MCP restore
+        shell: bash
+        run: |
+          age --version
+          age-keygen --version
+          python -m unittest discover -s tests -p 'test_vault*.py' -v
+
+      - name: Register, execute and remove a synthetic Windows task
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          BRAIN_SCHEDULER_CI: "1"
+        run: python -m unittest discover -s tests -p test_vault_schedule.py -v
+
+      - name: Compare compression and verify recovery on synthetic data
+        shell: bash
+        run: python tools/benchmark_vault.py --records 256 --levels 3 12 19 22
