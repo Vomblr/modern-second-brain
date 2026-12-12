@@ -21,11 +21,8 @@ if ($ProfileDirectory) {
 
 $programs = [Environment]::GetFolderPath('Programs', 'Create')
 $path = Join-Path $programs 'Второй мозг.lnk'
-$shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut($path)
-$link.TargetPath = $pythonw
-$link.Arguments = $arguments
-$link.WorkingDirectory = $root
-$link.IconLocation = "$icon,0"
-$link.Save()
+if (-not ('ModernSecondBrain.WindowsShortcut' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'WindowsShortcut.cs')
+}
+[ModernSecondBrain.WindowsShortcut]::Save($path, $pythonw, $arguments, $root, $icon)
 $path
