@@ -10,6 +10,8 @@
     <string>Второй мозг</string>
     <key>CFBundleExecutable</key>
     <string>BrainBar</string>
+    <key>CFBundleIconFile</key>
+    <string>second-brain.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

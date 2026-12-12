@@ -27,6 +27,36 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Verify the Windows Start menu shortcut
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $path = .\tools\install-windows-shortcut.ps1
+          $shell = New-Object -ComObject WScript.Shell
+          $link = $shell.CreateShortcut($path)
+          $entry = (Get-Item portable.py).FullName
+          $icon = (Get-Item assets/icons/second-brain.ico).FullName
+          if (!(Test-Path -LiteralPath $path) -or
+              !(Test-Path -LiteralPath $link.TargetPath) -or
+              (Split-Path -Leaf $link.TargetPath) -ne 'pythonw.exe' -or
+              $link.Arguments -ne ('"{0}" ui --open' -f $entry) -or
+              ($link.IconLocation -replace ',\s*0$') -ne $icon) {
+            throw 'Unexpected Windows launch target or icon'
+          }
+          Add-Type -AssemblyName System.Drawing
+          $image = [System.Drawing.Icon]::new($icon, 32, 32)
+          try {
+            if ($image.Width -ne 32 -or $image.Height -ne 32) { throw 'Invalid 32px Windows icon' }
+          } finally {
+            $image.Dispose()
+          }
+          $profileDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'test profile')
+          $updated = .\tools\install-windows-shortcut.ps1 -ProfileDirectory $profileDir.FullName
+          $expected = '"{0}" ui --open --profile "{1}"' -f $entry, (Join-Path $profileDir.FullName '.')
+          if ($updated -ne $path -or $shell.CreateShortcut($path).Arguments -ne $expected) {
+            throw 'Updating the shortcut did not select the specified profile'
+          }
+
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: "1.25.x"

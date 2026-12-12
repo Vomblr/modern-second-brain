@@ -290,6 +290,15 @@ class GraphApiTests(ServerCase):
 
 
 class StaticTests(ServerCase):
+    def test_shipped_favicon(self):
+        self.app.dist = server.DIST
+        self.assertIn('href="/favicon.ico"', self.call("/", cookie=False)[1])
+        with urllib.request.urlopen(self.base + "/favicon.ico", timeout=5) as response:
+            data = response.read()
+            self.assertTrue(response.headers.get_content_type().startswith("image/"))
+        self.assertTrue(data.startswith(b"\x00\x00\x01\x00"))
+        self.assertEqual(data, (server.DIST.parent / "public" / "favicon.ico").read_bytes())
+
     def test_static_files_and_app_fallback(self):
         status, body, headers = self.call("/", cookie=False)
         self.assertEqual(status, 200)
